@@ -21,11 +21,17 @@ jobs:
           echo 'f618a68126864707c08bae3e4f1dae49b9335730a39db3d146a746df218aa0a4  base.tar.zst' | sha256sum -c -
           mkdir base-debs
           tar --zstd -xf base.tar.zst -C base-debs --wildcards '*/var/lib/droiddeck/apt/*.deb'
-      - name: Build Ubuntu arm64 dependencies
+      - name: Verify the already tested KWin Debian packages
         run: |
           set -euo pipefail
-          docker run --rm -e ASL_MESA_DEBS_DIR=/work/base-debs/var/lib/droiddeck/apt -v "$PWD:/work" -w /work ubuntu:26.04 bash tools/ubuntu/build-debs.sh /work/out/debs
-          sudo chown -R "$(id -u):$(id -g)" out
+          (cd inputs/kwin-6.6.7-asl1 && sha256sum -c SHA256SUMS)
+          mkdir -p out/debs
+          for package in base-debs/var/lib/droiddeck/apt/*.deb; do
+            [ "$(dpkg-deb -f "$package" Source | cut -d' ' -f1)" = mesa ] || continue
+            cp "$package" out/debs/
+          done
+          compgen -G 'out/debs/libegl-mesa0_*.deb' >/dev/null
+          cp inputs/kwin-6.6.7-asl1/*.deb out/debs/
       - uses: actions/upload-artifact@v4
         with:
           name: asl-ubuntu-debs
