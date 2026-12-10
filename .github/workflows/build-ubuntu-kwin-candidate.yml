@@ -1,0 +1,53 @@
+name: Build ASL Ubuntu and KDE candidates
+on:
+  push:
+    branches: [codex/kwin-runtime-candidate]
+permissions:
+  contents: read
+jobs:
+  debs:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Ubuntu arm64 dependencies
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/work" -w /work ubuntu:26.04 bash tools/ubuntu/build-debs.sh /work/out/debs
+          sudo chown -R "$(id -u):$(id -g)" out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asl-ubuntu-debs
+          path: out/debs/
+          compression-level: 0
+  images:
+    needs: debs
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: asl-ubuntu-debs
+          path: out/debs
+      - name: Build Ubuntu image and KDE desktop package
+        env:
+          DESKTOP_BASE_URL: https://github.com/yhsj0919/ASL-Runtime/releases/download/ubuntu-r1-asl-kwin1
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zstd gpgv ubuntu-keyring
+          bash tools/ubuntu/build.sh out/debs out ubuntu-r1-asl-kwin1
+          grep -F 'kwin-wayland 4:6.6.7-0ubuntu0.1+droiddeck1+asl1' out/ubuntu-r1-asl-kwin1-desktop.packages.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asl-ubuntu-kwin-images
+          path: |
+            out/*.tar.zst
+            out/*.sha256
+            out/*.packages.txt
+          compression-level: 0
