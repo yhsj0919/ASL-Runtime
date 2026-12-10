@@ -12,10 +12,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Recover the published ASL Mesa package set
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zstd
+          curl -fsSL --retry 3 -o base.tar.zst https://github.com/yhsj0919/ASL-Runtime/releases/download/ubuntu-r1-rc7/ubuntu-r1-rc7.tar.zst
+          echo 'f618a68126864707c08bae3e4f1dae49b9335730a39db3d146a746df218aa0a4  base.tar.zst' | sha256sum -c -
+          mkdir base-debs
+          tar --zstd -xf base.tar.zst -C base-debs --wildcards '*/var/lib/droiddeck/apt/*.deb'
       - name: Build Ubuntu arm64 dependencies
         run: |
           set -euo pipefail
-          docker run --rm -v "$PWD:/work" -w /work ubuntu:26.04 bash tools/ubuntu/build-debs.sh /work/out/debs
+          docker run --rm -e ASL_MESA_DEBS_DIR=/work/base-debs/var/lib/droiddeck/apt -v "$PWD:/work" -w /work ubuntu:26.04 bash tools/ubuntu/build-debs.sh /work/out/debs
           sudo chown -R "$(id -u):$(id -g)" out
       - uses: actions/upload-artifact@v4
         with:

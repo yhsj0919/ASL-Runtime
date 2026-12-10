@@ -11,6 +11,16 @@ mkdir -p "$out"
 work=$(mktemp -d)
 cd "$work"
 
+if [ -n "${ASL_MESA_DEBS_DIR:-}" ]; then
+  test -d "$ASL_MESA_DEBS_DIR"
+  count=0
+  for deb in "$ASL_MESA_DEBS_DIR"/*.deb; do
+    [ "$(dpkg-deb -f "$deb" Source | cut -d' ' -f1)" = mesa ] || continue
+    cp "$deb" "$out/"
+    count=$((count + 1))
+  done
+  [ "$count" -gt 0 ] || { echo "No Mesa packages in the trusted base image" >&2; exit 1; }
+else
 apt-get source -qq mesa
 cd mesa-*/
 sed -i '0,/GALLIUM_DRIVERS += freedreno/s//GALLIUM_DRIVERS += freedreno\n\tconfflags_GALLIUM += -Dfreedreno-kmds=msm,kgsl/' debian/rules
@@ -19,6 +29,8 @@ for p in "$here"/patches/mesa/*.patch; do patch -p1 --forward < "$p"; done
 dch -l +droiddeck -D resolute "Enable the KGSL kernel interface for freedreno and Turnip."
 apt-get build-dep -y -qq ./ >/dev/null
 dpkg-buildpackage -b -uc -us >"$work/mesa.log" 2>&1 || { tail -80 "$work/mesa.log"; exit 1; }
+cd "$work"
+fi
 cd "$work"
 
 apt-get source -qq kwin
