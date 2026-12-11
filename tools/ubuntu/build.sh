@@ -68,6 +68,13 @@ seal
 sudo rm -rf "$root/tmp/droiddeck"
 sudo chroot "$root" dpkg-query -W -f '${Package} ${Version}\n' > "$out/$desktop_id.packages.txt"
 sudo python3 "$here/desktop-pack.py" pack "$root" "$work/runtime.manifest" "$work/runtime.tar" "$work/desktop.tar" "$work/meta"
+# ASL initializes from a complete rootfs, while the separate desktop pack remains available.
+full_id=$runtime_id-kde
+sudo tar -C "$root" --numeric-owner -cf "$work/kde.tar" .
+sudo zstd -q -T0 --rm "$work/kde.tar" -o "$out/$full_id.tar.zst"
+sudo chown "$(id -u):$(id -g)" "$out/$full_id.tar.zst"
+sha256sum "$out/$full_id.tar.zst" | cut -d' ' -f1 > "$out/$full_id.sha256"
+cp "$out/$desktop_id.packages.txt" "$out/$full_id.packages.txt"
 sudo zstd -q -19 -T0 --rm "$work/desktop.tar" -o "$out/$desktop_id.tar.zst"
 sudo chown "$(id -u):$(id -g)" "$out/$desktop_id.tar.zst"
 sha256sum "$out/$desktop_id.tar.zst" | cut -d' ' -f1 > "$out/$desktop_id.sha256"
