@@ -35,6 +35,15 @@ base_url=${DESKTOP_BASE_URL:-https://github.com/Droid-Deck/DroidDeck-Components/
 desktop_id=$runtime_id-desktop
 stage() {
   sudo chroot "$root" /bin/bash /tmp/droiddeck/src/setup.sh /tmp/droiddeck/debs "$runtime_id" "$1"
+  for package in "$debs"/xwayland_*.deb; do
+    [ -f "$package" ] || continue
+    version=$(dpkg-deb -f "$package" Version)
+    installed=$(sudo chroot "$root" dpkg-query -W -f '${db:Status-Status} ${Version}' xwayland)
+    [ "$installed" = "installed $version" ]
+    sudo test -x "$root/usr/bin/Xwayland"
+    sudo test ! -e "$root/usr/bin/Xwayland.distrib"
+    sudo test ! -e "$root/opt/asl-x11/Xwayland"
+  done
 }
 seal() {
   for m in dev/pts dev proc sys; do sudo umount "$root/$m"; done
