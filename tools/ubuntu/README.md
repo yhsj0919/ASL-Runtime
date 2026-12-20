@@ -1,6 +1,6 @@
 # The Linux runtime (Ubuntu)
 
-DroidDeck's Linux runtime: Ubuntu 26.04 LTS for arm64, with Kubuntu's Plasma desktop as a separate download, set up as
+ASL's Linux runtime: Ubuntu 26.04 LTS for arm64, with Kubuntu's Plasma desktop as a separate download, set up as
 SteamOS's desktop mode (Valve's Vapor theme, the Steam Deck wallpaper, "Return to Gaming Mode" and
 Steam on the desktop). The app installs it into `files/linuxfs` and runs it under its patched proot.
 
@@ -46,5 +46,7 @@ At run time:
   linked name as `/proc/self/exe` (patch 0020), so Ubuntu's multi-call coreutils work.
 
 `.github/workflows/build-ubuntu-runtime.yml` builds it and, run with a new tag (`ubuntu-rN`),
-publishes the runtime and its desktop pack in Droid-Deck/DroidDeck-Components; `linuxfs-ubuntu.json` there names the release the
+publishes the runtime and its desktop pack in ASL-Runtime; `linuxfs-ubuntu.json` there names the release the
 app installs.
+
+The image preserves Ubuntu's package-owned os-release. The build checks its distribution identity and the ASL default hostname before archiving both outputs. Desktop defaults use KDE Breeze.

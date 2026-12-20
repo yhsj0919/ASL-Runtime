@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-debs=$(realpath "${1:?directory with the DroidDeck-built .deb files}")
+debs=$(realpath "${1:?directory with the ASL runtime .deb files}")
 out=$(realpath -m "${2:?out dir}")
 runtime_id=${3:?runtime id, e.g. ubuntu-r1}
 [ "$(uname -m)" = aarch64 ] || { echo 'the Ubuntu runtime needs a native arm64 runner' >&2; exit 1; }
@@ -31,7 +31,7 @@ sudo mkdir -p "$root/tmp/droiddeck/debs"
 sudo cp -r "$here/." "$root/tmp/droiddeck/src"
 sudo cp "$here/../linuxfs/overlay/usr/local/bin/droiddeck-diversion-stub" "$root/tmp/droiddeck/src/diversion-stub"
 sudo cp "$debs"/*.deb "$root/tmp/droiddeck/debs/"
-base_url=${DESKTOP_BASE_URL:-https://github.com/Droid-Deck/DroidDeck-Components/releases/download/$runtime_id}
+base_url=${DESKTOP_BASE_URL:-https://github.com/yhsj0919/ASL-Runtime/releases/download/$runtime_id}
 desktop_id=$runtime_id-desktop
 stage() {
   sudo chroot "$root" /bin/bash /tmp/droiddeck/src/setup.sh /tmp/droiddeck/debs "$runtime_id" "$1"
@@ -46,6 +46,14 @@ stage() {
   done
 }
 seal() {
+  sudo chroot "$root" /bin/sh -ec '
+    grep -qx "ID=ubuntu" /etc/os-release
+    if grep -Eiq "droid.?deck|steamdeck" /etc/os-release /usr/lib/os-release; then
+      echo "Legacy distribution branding found in the Ubuntu image" >&2
+      exit 1
+    fi
+    grep -qx "asl" /etc/hostname
+  '
   for m in dev/pts dev proc sys; do sudo umount "$root/$m"; done
   sudo rm -f "$root/etc/resolv.conf"
   printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' | sudo tee "$root/etc/resolv.conf" >/dev/null
