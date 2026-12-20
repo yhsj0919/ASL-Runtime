@@ -1,0 +1,54 @@
+name: Rebuild clean ASL Ubuntu and KDE
+on:
+  push:
+    branches: [codex/runtime-branding]
+permissions:
+  contents: read
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recover pinned Debian inputs
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y zstd ubuntu-keyring
+          release=https://github.com/yhsj0919/ASL-Runtime/releases/download/ubuntu-r1-asl-kwin1-xwayland1
+          curl -fL --retry 4 "$release/ubuntu-r1-asl-kwin1-xwayland1.tar.zst" -o /tmp/asl-baseline.tar.zst
+          echo '2e98b552e159910ee19d3211ac713ffc87ae605ff9434c4a1722dcaff96b8e06  /tmp/asl-baseline.tar.zst' | sha256sum -c -
+          mkdir -p /tmp/asl-inputs
+          tar --zstd -xf /tmp/asl-baseline.tar.zst -C /tmp/asl-inputs --strip-components=5 --wildcards './var/lib/droiddeck/apt/*.deb'
+          test -n "$(find /tmp/asl-inputs -maxdepth 1 -name 'xwayland_*.deb' -print -quit)"
+      - name: Build Ubuntu and KDE from Ubuntu Base
+        run: bash tools/ubuntu/build.sh /tmp/asl-inputs out ubuntu-r2-asl
+      - name: Verify archives
+        run: |
+          set -euo pipefail
+          cd out
+          for id in ubuntu-r2-asl ubuntu-r2-asl-desktop; do
+            echo "$(cat "$id.sha256")  $id.tar.zst" | sha256sum -c -
+            tar --zstd -tf "$id.tar.zst" > "$id.files"
+            if grep -Ei 'wallpapers/DroidDeck|steamdeck-(gaming-return|steam|bigpicture)|distributor-logo-steamdeck|com.valve.vapor.desktop|droiddeck/fastfetch/logo' "$id.files"; then
+              exit 1
+            fi
+          done
+          tar --zstd -xOf ubuntu-r2-asl.tar.zst ./usr/lib/os-release > os-release.txt
+          grep -qx 'ID=ubuntu' os-release.txt
+          if grep -Eiq 'droid.?deck|steamdeck' os-release.txt; then exit 1; fi
+          grep -qx './usr/bin/Xwayland' ubuntu-r2-asl.files
+          if grep -Eq '(^|/)usr/bin/Xwayland$' ubuntu-r2-asl-desktop.files; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asl-ubuntu-and-kde-candidate
+          path: |
+            out/ubuntu-r2-asl.tar.zst
+            out/ubuntu-r2-asl-desktop.tar.zst
+            out/*.sha256
+            out/*.files
+            out/*.packages.txt
+            out/os-release.txt
+          if-no-files-found: error
